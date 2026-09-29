@@ -1,5 +1,49 @@
 {
   "enabledPlugins": {
     "expo@claude-plugins-official": true
+  },
+  "permissions": {
+    "allow": [
+      "Bash(npx tsc --noEmit)",
+      "Bash(npx expo lint*)",
+      "Bash(npx expo install*)",
+      "Bash(npx expo-doctor)",
+      "Bash(npm test*)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git checkout -b*)",
+      "Bash(git add*)",
+      "Bash(git commit*)",
+      "Bash(git push -u origin feat/*)",
+      "Bash(git push -u origin fix/*)",
+      "Bash(gh pr create*)",
+      "Bash(gh pr view*)",
+      "Bash(gh pr checks*)"
+    ],
+    "deny": [
+      "Bash(gh pr merge*)",
+      "Bash(git push origin master*)",
+      "Bash(git push origin main*)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Read(./.env*)",
+      "Read(./**/*.jks)",
+      "Read(./**/*service-account*.json)",
+      "Edit(./android/**)",
+      "Edit(./ios/**)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -d node_modules ] && [ -f tsconfig.json ] && { npx tsc --noEmit 1>&2 || exit 2; } || exit 0"
+          }
+        ]
+      }
+    ]
   }
 }
