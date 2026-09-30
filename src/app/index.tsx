@@ -34,16 +34,16 @@ export default function Home() {
 
   async function pick() {
     setMessage(null);
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      setMessage(t('permission'));
-      return;
+    try {
+      // 시스템 사진 선택기를 쓰므로 저장소 읽기 권한이 필요 없다.
+      const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+      if (res.canceled) return;
+      const a = res.assets[0];
+      setPicked({ uri: a.uri, width: a.width, height: a.height, bytes: a.fileSize ?? 0 });
+      setResult(null);
+    } catch {
+      setMessage(t('error'));
     }
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
-    if (res.canceled) return;
-    const a = res.assets[0];
-    setPicked({ uri: a.uri, width: a.width, height: a.height, bytes: a.fileSize ?? 0 });
-    setResult(null);
   }
 
   async function run() {
@@ -85,7 +85,7 @@ export default function Home() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>{t('title')}</Text>
         <Text style={styles.subtitle}>{t('subtitle')}</Text>
 

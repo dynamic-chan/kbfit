@@ -28,7 +28,10 @@
 - master에 직접 커밋하지 않는다. 기능마다 `feat/*`, `fix/*` 브랜치에서 작업한다.
 - 앱 동작이 바뀌면 에뮬레이터에서 직접 실행해 확인하고 결과를 PR에 남긴다. 확인하지 못한 것은 "미확인"으로 적는다.
 - `/ship` 커맨드로 검증 → 리뷰 → 커밋 → push → PR 생성까지 한다. **머지는 사용자만 한다.**
-- Android SDK 위치: `D:\Android\Sdk` (`ANDROID_HOME`). JDK 17 필요.
+- Android SDK 위치: `D:\Android\Sdk` (`ANDROID_HOME`). JDK 17 필요. AVD 이름: `kbfit_api36`.
+- 에뮬레이터 E2E: 에뮬레이터 부팅 → `CI=1 npx expo start --android`(Expo Go 자동 설치) → `npm run e2e`. 결과/스크린샷은 `e2e-results/`(git 제외).
+- 스크린샷은 `adb shell screencap` 후 `adb pull`로 가져온다 (PowerShell 리다이렉트는 바이너리를 깨뜨린다). 화면에 안 보이는 요소는 uiautomator에 잡히지 않으니 스크롤한다.
+- Expo Go 한계: Android 미디어 라이브러리(갤러리 저장)는 Expo Go에서 제한된다. 저장 기능은 개발 빌드(`eas build --profile development`)에서 검증한다.
 
 ## 서브에이전트 (.claude/agents)
 - `qa-reviewer`: 변경분 리뷰 (버그, 엣지케이스, 광고/결제 UX 원칙 위반).

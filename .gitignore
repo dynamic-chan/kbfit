@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# local test artifacts
+e2e-results/
+.expo-start.log

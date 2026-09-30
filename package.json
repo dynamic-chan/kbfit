@@ -33,7 +33,8 @@
     "web": "expo start --web",
     "test": "node --test src/lib/compress/search.test.ts",
     "typecheck": "tsc --noEmit",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "e2e": "powershell -NoProfile -File scripts/e2e.ps1"
   },
   "private": true
 }
