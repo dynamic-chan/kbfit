@@ -57,12 +57,25 @@ export async function compressToTargetKB(
     return fileSize(saved.uri);
   };
 
+  const startedAt = Date.now();
   let outcome: SearchOutcome;
+  let renders = 0;
   try {
     outcome = await searchTargetSize(encode, targetBytes);
   } catch (e) {
     outputs.forEach((o) => safeDelete(o.uri));
     throw e;
+  } finally {
+    // 렌더된 비트맵(특히 원본 해상도)이 검색 후에도 메모리에 남지 않게 해제한다.
+    renders = refs.size;
+    refs.forEach((r) => r.release());
+    refs.clear();
+  }
+
+  if (__DEV__) {
+    console.log(
+      `[kbfit] compress target=${targetKB}KB encodes=${outcome.encodes} renders=${renders} ms=${Date.now() - startedAt} scale=${outcome.scale.toFixed(2)} q=${outcome.quality.toFixed(2)} bytes=${outcome.bytes}`,
+    );
   }
 
   const chosen = outputs.get(keyOf(outcome.scale, outcome.quality));
