@@ -64,6 +64,7 @@ function Add-Result($name, $pass, $detail) {
 & $Adb push "$Out\big.jpg" /sdcard/Pictures/big.jpg 2>&1 | Out-Null
 & $Adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/big.jpg | Out-Null
 
+& $Adb logcat -c
 # 앱 실행
 & $Adb shell am force-stop host.exp.exponent
 & $Adb shell am start -a android.intent.action.VIEW -d $ExpoUrl | Out-Null
@@ -81,22 +82,33 @@ $c = Center $photo; & $Adb shell input tap $c[0] $c[1]
 $end = (Get-Date).AddSeconds(30)
 while (-not (Find (Dump) { $_.text -eq 'Compress' }) -and (Get-Date) -lt $end) { Start-Sleep 1 }
 
+function WaitText([string]$like, [int]$timeoutSec) {
+  $end = (Get-Date).AddSeconds($timeoutSec)
+  while ((Get-Date) -lt $end) {
+    $n = Find (Dump) { $_.text -like $like }
+    if ($n) { return $n }
+    Start-Sleep 1
+  }
+  return $null
+}
+
 function RunCase([string]$name, [scriptblock]$select, [double]$targetKB, [string]$expect) {
   & $select
+  Start-Sleep 2   # the first tap right after the keyboard closes can be swallowed
   TapText 'Compress' 10
-  $line = ResultLine 90
-  Shot ("case-" + ($name -replace '\W', '_'))
+  $safe = ($name -replace '\W', '_')
   if ($expect -eq 'hit') {
+    $line = ResultLine 90
+    Shot "case-$safe"
     if (-not $line) { Add-Result $name $false 'no result line'; return }
     $kb = [double]([regex]::Match($line, '^\d+\.\d+').Value)
     $ok = ($kb -le $targetKB) -and ($kb -ge $targetKB * 0.5)
     Add-Result $name $ok "$line (target <= $targetKB KB)"
-  } elseif ($expect -eq 'miss') {
-    $warn = Find (Dump) { $_.text -like 'Could not get under*' }
-    Add-Result $name ([bool]$warn) ("warning shown=" + [bool]$warn + " / " + $line)
   } else {
-    $msg = Find (Dump) { $_.text -like 'This photo is already under*' }
-    Add-Result $name ([bool]$msg) ("notice shown=" + [bool]$msg)
+    $like = if ($expect -eq 'miss') { 'Could not get under*' } else { 'This photo is already under*' }
+    $found = WaitText $like 20
+    Shot "case-$safe"
+    Add-Result $name ([bool]$found) ("expected notice '$like' shown=" + [bool]$found)
   }
 }
 
@@ -105,11 +117,17 @@ RunCase '20KB'  { TapText '20 KB' 10 } 20 'hit'
 RunCase '500KB' { TapText '500 KB' 10 } 500 'hit'
 RunCase '5000KB-already-small' {
   $n = Find (Dump) { $_.text -eq 'Custom (KB)' -or $_.class -eq 'android.widget.EditText' }
-  $c = Center $n; & $Adb shell input tap $c[0] $c[1]; & $Adb shell input text 5000
-  & $Adb shell input keyevent 4   # hide keyboard so the Compress button is reachable
+  $c = Center $n; & $Adb shell input tap $c[0] $c[1]
+  Start-Sleep 1
+  & $Adb shell input text 5000
+  # ENTER submits the single-line input and hides the keyboard. Do not use BACK: with a
+  # floating keyboard BACK is not consumed by the IME and closes the app instead.
+  & $Adb shell input keyevent 66
   Start-Sleep 1
 } 5000 'small'
 
 $results | Format-Table -AutoSize | Out-String | Write-Host
+$perf = (& $Adb logcat -d -s ReactNativeJS:V) | Where-Object { $_ -match '\[kbfit\] compress' }
+$perf | ForEach-Object { ($_ -replace '^.*\[kbfit\]', '[kbfit]') } | Tee-Object -FilePath "$Out\perf.txt" | Write-Host
 $results | ConvertTo-Json | Set-Content "$Out\results.json" -Encoding utf8
 if ($results | Where-Object { -not $_.Pass }) { exit 1 }
