@@ -43,3 +43,5 @@ yarn-error.*
 # local test artifacts
 e2e-results/
 .expo-start.log
+.build-android.log
+.e2e-run.log

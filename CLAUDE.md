@@ -31,7 +31,10 @@
 - Android SDK 위치: `D:\Android\Sdk` (`ANDROID_HOME`). JDK 17 필요. AVD 이름: `kbfit_api36`.
 - 에뮬레이터 E2E: 에뮬레이터 부팅 → `CI=1 npx expo start --android`(Expo Go 자동 설치) → `npm run e2e`. 결과/스크린샷은 `e2e-results/`(git 제외).
 - 스크린샷은 `adb shell screencap` 후 `adb pull`로 가져온다 (PowerShell 리다이렉트는 바이너리를 깨뜨린다). 화면에 안 보이는 요소는 uiautomator에 잡히지 않으니 스크롤한다.
-- Expo Go 한계: Android 미디어 라이브러리(갤러리 저장)는 Expo Go에서 제한된다. 저장 기능은 개발 빌드(`eas build --profile development`)에서 검증한다.
+- Expo Go 한계: Android 미디어 라이브러리(갤러리 저장)는 Expo Go에서 제한된다. 저장·공유는 개발 빌드로 검증한다.
+- 개발 빌드(로컬): `GRADLE_USER_HOME=D:\gradle`, `JAVA_HOME`=JDK17, `ANDROID_HOME` 설정 후 `npx expo run:android --no-bundler` → Metro(`CI=1 npx expo start --port 8081`) 실행 → `npm run e2e -- -Target devbuild`. 첫 빌드는 NDK 다운로드 포함 약 50분, 이후는 증분 빌드. **10분 넘는 빌드는 분리된 프로세스로 실행**한다 (백그라운드 명령은 10분에 강제 종료되고, 그러면 NDK 설치가 깨진다).
+- 에뮬레이터 키보드는 플로팅이라 BACK 키가 앱을 종료시킨다. 키보드는 ENTER로 닫는다. 재시작 직후 첫 탭은 무시될 수 있어 재시도한다.
+- 권한: `app.json`의 `blockedPermissions`로 CAMERA/RECORD_AUDIO를 막는다(라이브러리 기본값이 추가함). 새 라이브러리를 추가하면 병합된 매니페스트의 권한을 확인한다.
 
 ## 서브에이전트 (.claude/agents)
 - `qa-reviewer`: 변경분 리뷰 (버그, 엣지케이스, 광고/결제 UX 원칙 위반).

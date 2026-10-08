@@ -1,6 +1,7 @@
 ﻿# KBFit 에뮬레이터 E2E. 사용: powershell -File scripts/e2e.ps1
 # 전제: 에뮬레이터 부팅 + Expo Go 설치 + `npx expo start` 실행 중(포트 8081).
 param(
+  [ValidateSet('expogo', 'devbuild')][string]$Target = 'expogo',
   [string]$Adb = "$env:ANDROID_HOME\platform-tools\adb.exe",
   [string]$ExpoUrl = "exp://10.10.0.128:8081",
   [string]$Out = "$PSScriptRoot\..\e2e-results"
@@ -55,6 +56,7 @@ function ResultLine([int]$timeoutSec = 90) {
   return $null
 }
 function Add-Result($name, $pass, $detail) {
+  Write-Host "[$(Get-Date -Format HH:mm:ss)]   -> $name : pass=$pass $detail"
   $script:results += [pscustomobject]@{ Case = $name; Pass = $pass; Detail = $detail }
 }
 
@@ -66,12 +68,28 @@ function Add-Result($name, $pass, $detail) {
 
 & $Adb logcat -c
 # 앱 실행
-& $Adb shell am force-stop host.exp.exponent
-& $Adb shell am start -a android.intent.action.VIEW -d $ExpoUrl | Out-Null
-TapText 'Choose a photo' 120
-Start-Sleep 3
+if ($Target -eq 'devbuild') {
+  & $Adb shell am force-stop com.example.kbfit
+  & $Adb reverse tcp:8081 tcp:8081 | Out-Null
+  & $Adb shell am start -n com.example.kbfit/.MainActivity | Out-Null
+} else {
+  & $Adb shell am force-stop host.exp.exponent
+  & $Adb shell am start -a android.intent.action.VIEW -d $ExpoUrl | Out-Null
+}
+# the first tap right after (re)start can be swallowed: retry until the system picker is up
+$pickerUp = $false
+for ($attempt = 1; $attempt -le 4 -and -not $pickerUp; $attempt++) {
+  TapText 'Choose a photo' 120
+  $end = (Get-Date).AddSeconds(10)
+  while (-not $pickerUp -and (Get-Date) -lt $end) {
+    $pickerUp = [bool](Find (Dump) { $_.package -match 'photopicker' })
+    if (-not $pickerUp) { Start-Sleep 1 }
+  }
+}
+if (-not $pickerUp) { throw 'system photo picker did not open' }
+Start-Sleep 2
 $photo = $null
-$end = (Get-Date).AddSeconds(20)
+$end = (Get-Date).AddSeconds(45)   # picker content loads slowly on a cold emulator
 while (-not $photo -and (Get-Date) -lt $end) {
   $photo = Find (Dump) { $_.'content-desc' -like 'Photo taken*' }
   if (-not $photo) { Start-Sleep 1 }
@@ -93,6 +111,7 @@ function WaitText([string]$like, [int]$timeoutSec) {
 }
 
 function RunCase([string]$name, [scriptblock]$select, [double]$targetKB, [string]$expect) {
+  Write-Host "[$(Get-Date -Format HH:mm:ss)] case: $name"
   & $select
   Start-Sleep 2   # the first tap right after the keyboard closes can be swallowed
   TapText 'Compress' 10
@@ -125,6 +144,65 @@ RunCase '5000KB-already-small' {
   & $Adb shell input keyevent 66
   Start-Sleep 1
 } 5000 'small'
+
+
+# --- 개발 빌드 전용: 갤러리 저장 / 공유 (Expo Go에서는 미디어 라이브러리 제한으로 검증 불가) ---
+function ImageRows {
+  $raw = & $Adb shell content query --uri content://media/external/images/media --projection _id:_display_name:_size
+  @($raw | Where-Object { $_ -match '^Row:' } | ForEach-Object {
+    [pscustomobject]@{
+      Id   = [regex]::Match($_, '_id=(\d+)').Groups[1].Value
+      Name = [regex]::Match($_, '_display_name=([^,]*)').Groups[1].Value
+      Size = [int64]([regex]::Match($_, '_size=(\d+)').Groups[1].Value)
+    }
+  })
+}
+if ($Target -eq 'devbuild') {
+  TapText '100 KB' 10
+  Start-Sleep 1
+  TapText 'Compress' 10
+  $line = ResultLine 90
+  if (-not $line) { Add-Result 'save: compress first' $false 'no result line' }
+  else {
+    $before = ImageRows
+    & $Adb shell input swipe 540 1700 540 700 300   # bring the result buttons on screen
+    Start-Sleep 1
+    TapText 'Save to gallery' 10
+    # a permission dialog may appear; accept it if so
+    $end = (Get-Date).AddSeconds(15); $saved = $null
+    while (-not $saved -and (Get-Date) -lt $end) {
+      $x = Dump
+      $saved = Find $x { $_.text -like 'Saved to your gallery*' }
+      if (-not $saved) {
+        $allow = Find $x { $_.'resource-id' -match 'permission_allow(_foreground_only)?_button|permission_allow_one_time_button' -or $_.text -in @('Allow', 'While using the app') }
+        if ($allow) { $c = Center $allow; & $Adb shell input tap $c[0] $c[1] }
+        else { Start-Sleep 1 }
+      }
+    }
+    Shot 'save-result'
+    $after = ImageRows
+    $new = @($after | Where-Object { $_.Id -notin $before.Id })
+    $ok = [bool]$saved -and ($new.Count -ge 1) -and ($new[0].Size -le 100000) -and ($new[0].Size -gt 0)
+    $detail = "message=" + [bool]$saved + " new_rows=" + $new.Count
+    if ($new.Count -ge 1) { $detail += " name=" + $new[0].Name + " size=" + $new[0].Size }
+    Add-Result 'save to gallery' $ok $detail
+
+    # share: the system chooser should open and BACK should return to the app
+    & $Adb shell input swipe 540 1700 540 700 300; Start-Sleep 1
+    TapText 'Share' 10
+    # the system chooser can take a few seconds to appear: poll for a foreign package
+    $foreign = $false
+    $end = (Get-Date).AddSeconds(15)
+    while (-not $foreign -and (Get-Date) -lt $end) {
+      $foreign = [bool](Find (Dump) { $_.package -match 'intentresolver|chooser' })
+      if (-not $foreign) { Start-Sleep 1 }
+    }
+    Shot 'share-sheet'
+    & $Adb shell input keyevent 4; Start-Sleep 2
+    $back = Find (Dump) { $_.package -eq 'com.example.kbfit' }
+    Add-Result 'share sheet' ($foreign -and [bool]$back) ("chooser_shown=$foreign returned_to_app=" + [bool]$back)
+  }
+}
 
 $results | Format-Table -AutoSize | Out-String | Write-Host
 $perf = (& $Adb logcat -d -s ReactNativeJS:V) | Where-Object { $_ -match '\[kbfit\] compress' }
