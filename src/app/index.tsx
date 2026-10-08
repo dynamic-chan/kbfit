@@ -18,6 +18,8 @@ import { t } from '../lib/i18n';
 
 const PRESETS = [20, 50, 100, 200, 500];
 
+type Tone = 'error' | 'info' | 'success';
+
 type Picked = { uri: string; width: number; height: number; bytes: number };
 
 const kb = (bytes: number) => `${(bytes / BYTES_PER_KB).toFixed(1)} KB`;
@@ -28,7 +30,7 @@ export default function Home() {
   const [custom, setCustom] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<CompressResult | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ text: string; tone: Tone } | null>(null);
 
   const targetKB = custom.trim() ? Number(custom) : preset;
 
@@ -42,14 +44,14 @@ export default function Home() {
       setPicked({ uri: a.uri, width: a.width, height: a.height, bytes: a.fileSize ?? 0 });
       setResult(null);
     } catch {
-      setMessage(t('error'));
+      setMessage({ text: t('error'), tone: 'error' });
     }
   }
 
   async function run() {
     if (!picked) return;
     if (!targetKB || !Number.isFinite(targetKB) || targetKB < 1) {
-      setMessage(t('invalidTarget'));
+      setMessage({ text: t('invalidTarget'), tone: 'error' });
       return;
     }
     setBusy(true);
@@ -58,10 +60,10 @@ export default function Home() {
     try {
       const r = await compressToTargetKB(picked.uri, picked.width, targetKB);
       setResult(r);
-      if (r.unchanged) setMessage(t('alreadySmall'));
-      else if (!r.hit) setMessage(t('cannotReach'));
+      if (r.unchanged) setMessage({ text: t('alreadySmall'), tone: 'info' });
+      else if (!r.hit) setMessage({ text: t('cannotReach'), tone: 'error' });
     } catch {
-      setMessage(t('error'));
+      setMessage({ text: t('error'), tone: 'error' });
     } finally {
       setBusy(false);
     }
@@ -73,9 +75,9 @@ export default function Home() {
       const perm = await MediaLibrary.requestPermissionsAsync(true);
       if (!perm.granted) throw new Error('denied');
       await MediaLibrary.createAssetAsync(result.uri);
-      setMessage(t('saved'));
+      setMessage({ text: t('saved'), tone: 'success' });
     } catch {
-      setMessage(t('saveFail'));
+      setMessage({ text: t('saveFail'), tone: 'error' });
     }
   }
 
@@ -136,7 +138,7 @@ export default function Home() {
           </>
         )}
 
-        {message && <Text style={styles.message}>{message}</Text>}
+        {message && <Text style={[styles.message, styles[message.tone]]}>{message.text}</Text>}
 
         {result && !result.unchanged && (
           <View style={styles.resultBox}>
@@ -208,7 +210,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#111',
   },
-  message: { color: '#b3261e', fontSize: 14 },
+  message: { fontSize: 14 },
+  error: { color: '#b3261e' },
+  info: { color: '#444' },
+  success: { color: '#137333' },
   resultBox: { gap: 8, marginTop: 4 },
   row: { flexDirection: 'row', gap: 10 },
   flex: { flex: 1 },
