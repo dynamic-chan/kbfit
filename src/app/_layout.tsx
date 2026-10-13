@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { startAds } from '../lib/ads/native';
+import { cleanupBatchRootOnStart } from '../lib/batch/files';
 import { startEntitlement } from '../lib/billing/entitlementStore';
 
 export default function RootLayout() {
@@ -10,6 +11,8 @@ export default function RootLayout() {
     // 광고 런타임은 그 상태를 구독해 무료로 확정된 뒤에만 동의 확인과 SDK 초기화를 진행한다.
     const stopEntitlement = startEntitlement();
     const stopAds = startAds();
+    // 이전 실행에서 남은 일괄 처리 임시 폴더(kbfit-batch/)를 폴더째 지운다(세션은 메모리뿐이라 모두 고아). 시작을 막지 않는다.
+    cleanupBatchRootOnStart();
     return () => {
       stopAds();
       stopEntitlement();
@@ -19,7 +22,14 @@ export default function RootLayout() {
   return (
     <>
       <StatusBar style="auto" />
-      <Stack screenOptions={{ headerShown: false }} />
+      <Stack screenOptions={{ headerShown: false }}>
+        {/* P: 아래에서 올라오는 모달 */}
+        <Stack.Screen name="premium" options={{ presentation: 'modal' }} />
+        {/* G: 작은 시트. 화면 자체는 투명하고 배경/카드는 화면이 그린다 */}
+        <Stack.Screen name="batch-gate" options={{ presentation: 'transparentModal', animation: 'fade' }} />
+        {/* B: 처리 중/저장 전 나가기는 앱이 확인한다. iOS 스와이프 뒤로가기는 막는다 */}
+        <Stack.Screen name="batch" options={{ gestureEnabled: false }} />
+      </Stack>
     </>
   );
 }

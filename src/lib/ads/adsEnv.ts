@@ -18,3 +18,13 @@ export function getConsentDebugGeography(): 'EEA' | undefined {
   if (!__DEV__) return undefined;
   return process.env.EXPO_PUBLIC_ADS_DEBUG_GEOGRAPHY === 'EEA' ? 'EEA' : undefined;
 }
+
+/**
+ * 리워드 광고 단위 ID. 기본(개발/릴리스 모두)은 Google 공식 테스트 ID(TestIds.REWARDED).
+ * 실제 ID 는 EXPO_PUBLIC_ADMOB_REWARDED_UNIT_ID 로만 주입한다(저장소에 두지 않는다). SDK 가 없으면 null.
+ */
+export function getRewardedUnitId(): string | null {
+  const sdk = getAdsSdk();
+  if (!sdk) return null;
+  return resolveAdUnitId(process.env.EXPO_PUBLIC_ADMOB_REWARDED_UNIT_ID, sdk.TestIds.REWARDED);
+}
