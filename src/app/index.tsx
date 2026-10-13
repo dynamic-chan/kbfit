@@ -1,7 +1,8 @@
 import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library/legacy';
+import { router } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -9,15 +10,19 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AdBanner } from '../components/AdBanner';
+import { TargetPicker } from '../components/TargetPicker';
+import { useEntitlement } from '../hooks/useEntitlement';
+import { useTrialCredits } from '../hooks/useTrialCredits';
+import { getEntitlementController } from '../lib/billing/entitlementStore';
+import { decideBatchEntry } from '../lib/batch/entry.ts';
+import { getTrialStore } from '../lib/batch/trialStore';
 import { BYTES_PER_KB, compressToTargetKB, type CompressResult } from '../lib/compress/compress';
 import { t } from '../lib/i18n';
-
-const PRESETS = [20, 50, 100, 200, 500];
+import { resolveTargetKb } from '../lib/targetKb';
 
 type Tone = 'error' | 'info' | 'success';
 
@@ -33,7 +38,26 @@ export default function Home() {
   const [result, setResult] = useState<CompressResult | null>(null);
   const [message, setMessage] = useState<{ text: string; tone: Tone } | null>(null);
 
-  const targetKB = custom.trim() ? Number(custom) : preset;
+  const entitlement = useEntitlement();
+  const trialCredits = useTrialCredits();
+  const openingBatch = useRef(false);
+
+  // 광고 제거 버튼과 프리미엄 배지는 무료로 확정된 뒤에만 보인다(판정 전, Play 확인 전, 프리미엄이면 숨김: 배너와 같은 규칙).
+  const isFree = entitlement.status === 'free' && entitlement.basis !== 'none';
+  const showPremiumTag = isFree && trialCredits < 1;
+
+  async function openBatch() {
+    if (openingBatch.current) return;
+    openingBatch.current = true;
+    try {
+      // 캐시 읽기 전이면 끝날 때까지 기다린 뒤 판정한다(안내 시트를 먼저 띄우지 않는다).
+      await getEntitlementController().loadCache();
+      const entry = decideBatchEntry(getEntitlementController().getState(), getTrialStore().getCredits());
+      router.push(entry === 'batch' ? '/batch' : '/batch-gate');
+    } finally {
+      openingBatch.current = false;
+    }
+  }
 
   async function pick() {
     setMessage(null);
@@ -51,10 +75,12 @@ export default function Home() {
 
   async function run() {
     if (!picked) return;
-    if (!targetKB || !Number.isFinite(targetKB) || targetKB < 1) {
+    const target = resolveTargetKb(custom, preset);
+    if (!target.ok) {
       setMessage({ text: t('invalidTarget'), tone: 'error' });
       return;
     }
+    const targetKB = target.kb;
     setBusy(true);
     setMessage(null);
     setResult(null);
@@ -89,7 +115,17 @@ export default function Home() {
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>{t('title')}</Text>
+        <View style={styles.header}>
+          <Text style={styles.title}>{t('title')}</Text>
+          {isFree && (
+            <Pressable
+              style={styles.headerButton}
+              accessibilityRole="button"
+              onPress={() => router.push('/premium')}>
+              <Text style={styles.headerButtonText}>{t('removeAds')}</Text>
+            </Pressable>
+          )}
+        </View>
         <Text style={styles.subtitle}>{t('subtitle')}</Text>
 
         <Pressable style={styles.primary} onPress={pick}>
@@ -103,30 +139,15 @@ export default function Home() {
               {t('original')}: {kb(picked.bytes)} · {picked.width}×{picked.height}
             </Text>
 
-            <Text style={styles.label}>{t('target')}</Text>
-            <View style={styles.chips}>
-              {PRESETS.map((p) => {
-                const active = !custom.trim() && preset === p;
-                return (
-                  <Pressable
-                    key={p}
-                    style={[styles.chip, active && styles.chipActive]}
-                    onPress={() => {
-                      setPreset(p);
-                      setCustom('');
-                    }}>
-                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{p} KB</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <TextInput
-              style={styles.input}
-              placeholder={t('custom')}
-              placeholderTextColor="#888"
-              keyboardType="numeric"
-              value={custom}
-              onChangeText={(v) => setCustom(v.replace(/[^0-9.]/g, ''))}
+            <TargetPicker
+              preset={preset}
+              custom={custom}
+              disabled={busy}
+              onPreset={(p) => {
+                setPreset(p);
+                setCustom('');
+              }}
+              onCustom={setCustom}
             />
 
             <Pressable style={[styles.primary, busy && styles.disabled]} onPress={run} disabled={busy}>
@@ -161,6 +182,15 @@ export default function Home() {
           </View>
         )}
 
+        <Pressable style={styles.batchEntry} accessibilityRole="button" onPress={openBatch}>
+          <Text style={styles.secondaryText}>{t('batchEntry')}</Text>
+          {showPremiumTag && (
+            <View style={styles.tag}>
+              <Text style={styles.tagText}>{t('premiumTag')}</Text>
+            </View>
+          )}
+        </Pressable>
+
         <Text style={styles.privacy}>{t('privacy')}</Text>
       </ScrollView>
       <AdBanner />
@@ -172,7 +202,24 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#fff' },
   // 아래 여백 24dp: 본문 마지막(privacy 문구)과 배너 사이를 벌린다(docs/screens.md 3절).
   container: { padding: 20, paddingBottom: 24, gap: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 },
   title: { fontSize: 28, fontWeight: '800', color: '#111' },
+  headerButton: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 },
+  headerButtonText: { color: '#1a73e8', fontSize: 15, fontWeight: '700' },
+  batchEntry: {
+    borderWidth: 1,
+    borderColor: '#1a73e8',
+    borderRadius: 12,
+    minHeight: 48,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 8,
+  },
+  tag: { backgroundColor: '#e8f0fe', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
+  tagText: { color: '#1a73e8', fontSize: 12, fontWeight: '700' },
   subtitle: { fontSize: 15, color: '#555', marginBottom: 8 },
   primary: {
     backgroundColor: '#1a73e8',
@@ -193,26 +240,6 @@ const styles = StyleSheet.create({
   preview: { width: '100%', height: 220, backgroundColor: '#f2f2f2', borderRadius: 8 },
   meta: { color: '#444', fontSize: 14 },
   label: { fontSize: 14, fontWeight: '700', color: '#222', marginTop: 4 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 20,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-  },
-  chipActive: { backgroundColor: '#1a73e8', borderColor: '#1a73e8' },
-  chipText: { color: '#333', fontWeight: '600' },
-  chipTextActive: { color: '#fff' },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 16,
-    color: '#111',
-  },
   message: { fontSize: 14 },
   error: { color: '#b3261e' },
   info: { color: '#444' },

@@ -33,17 +33,25 @@ function createBilling(store: KeyValueStore): BillingService {
 }
 
 let controller: EntitlementController | null = null;
+let billingService: BillingService | null = null;
 
 export function getEntitlementController(): EntitlementController {
   if (!controller) {
     const store = createFileStore();
+    billingService = createBilling(store);
     controller = createEntitlementController({
-      billing: createBilling(store),
+      billing: billingService,
       store,
       productId: PREMIUM_PRODUCT_ID,
     });
   }
   return controller;
+}
+
+/** 가격 조회용(P 화면). 구매/복원/보유 확인은 항상 컨트롤러를 거친다. */
+export function getBillingService(): BillingService {
+  getEntitlementController();
+  return billingService as BillingService;
 }
 
 /**

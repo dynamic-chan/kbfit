@@ -13,12 +13,81 @@ const en = {
   share: 'Share',
   saved: 'Saved to your gallery.',
   saveFail: 'Could not save. Check the photo permission.',
-  invalidTarget: 'Enter a size of 1 KB or more.',
+  invalidTarget: 'Enter a whole number from 1 to 99,999 KB.',
   alreadySmall: 'This photo is already under the target size. No changes were made.',
   cannotReach: 'Could not get under the target without making the image extremely small. This is the smallest result.',
   hit: 'Target reached',
   privacy: 'Photos are processed only on your device and never leave your phone.',
   error: 'Something went wrong. Please try again.',
+  back: 'Back',
+  retry: 'Try again',
+  close: 'Close',
+  removeAds: 'Remove ads',
+  batchEntry: 'Batch compress (up to 20)',
+  premiumTag: 'Premium',
+
+  premiumTitle: 'KBFit Premium',
+  premiumBenefitAds: 'No ads',
+  premiumBenefitBatch: 'Batch compress up to 20 photos at once',
+  premiumOneTime: 'One-time payment. Not a subscription. No auto-renewal.',
+  premiumFreeNote: 'Compressing, saving and sharing a single photo always stays free.',
+  premiumActive: 'Premium is active. Thank you!',
+  buy: 'Buy Premium',
+  priceLoading: 'Loading price…',
+  priceUnavailable:
+    "Can't get the price right now, so purchase is unavailable. Check your connection and try again.",
+  purchasing: 'Waiting for Google Play…',
+  purchaseCancelled: 'Purchase cancelled. You were not charged.',
+  purchaseFail: "The purchase didn't complete. If you were charged, tap Restore purchase.",
+  purchasePending: 'Your payment is pending. Premium turns on when it completes.',
+  billingUnavailable: "Google Play purchases aren't available on this device.",
+  restore: 'Restore purchase',
+  restoring: 'Restoring…',
+  restoreDone: 'Purchase restored. Premium is active.',
+  restoreNone: 'No purchase found to restore for this Google account.',
+  restoreFail: "Couldn't restore. Check your connection and try again.",
+
+  gateTitle: 'Batch compress is a Premium feature',
+  gateBody: 'Compress up to 20 photos at once to the same target size.',
+  gateBuy: 'Buy Premium',
+  gateTrial: 'Watch 1 ad for a 1-time trial',
+  gateNotNow: 'Not now',
+  adLoading: 'Loading ad…',
+  adUnavailable: "Can't load an ad right now. You can buy Premium instead, or try again later.",
+  adClosedEarly:
+    'The ad was closed before it finished, so no trial was given. Watch the whole ad to unlock it.',
+  adConsentNeeded:
+    "Ads can't start until the privacy choice is finished. You can buy Premium instead, or try again later.",
+  trialReady: '1 free batch run is ready.',
+  trialUsedHint: 'That was your 1-time trial. Premium removes the limit.',
+
+  batchTitle: 'Batch compress',
+  batchPick: 'Choose photos (up to 20)',
+  batchAdd: 'Add more photos',
+  batchEmptyHint: 'All photos are compressed to the same target size.',
+  batchCount: '{n} / 20 photos',
+  batchLimit: 'You can process up to 20 photos at a time. Only the first {n} were added.',
+  batchRemove: 'Remove',
+  batchRun: 'Compress {n} photos',
+  batchProgress: 'Compressing {done} of {total}…',
+  batchWaiting: 'Waiting',
+  batchRowSmall: 'Already under target',
+  batchRowMiss: "Couldn't reach target",
+  batchRowFail: 'Failed',
+  batchSummary: '{ok} ready to save. {miss} missed the target, {small} already small, {fail} failed.',
+  batchSaveAll: 'Save all ({n})',
+  batchSaving: 'Saving {done} of {total}…',
+  batchSaved: 'Saved {n} photos to your gallery.',
+  batchSavedPartial: "Saved {ok} of {total}. {fail} couldn't be saved.",
+  batchRetrySave: 'Retry unsaved',
+  batchNothingToSave: 'No photo reached the target, so there is nothing to save.',
+  batchAgain: 'Compress more',
+  batchDone: 'Done',
+  batchLeaveTitle: 'Leave without saving?',
+  batchLeaveBody: 'Your compressed photos will be discarded.',
+  batchLeaveBodyTrial: "Your compressed photos will be discarded, and your 1-time trial won't be given back.",
+  batchLeaveStay: 'Stay',
+  batchLeaveConfirm: 'Leave',
 };
 
 const ko: typeof en = {
@@ -36,19 +105,100 @@ const ko: typeof en = {
   share: '공유',
   saved: '갤러리에 저장했어요.',
   saveFail: '저장하지 못했어요. 사진 권한을 확인해 주세요.',
-  invalidTarget: '1KB 이상의 용량을 입력해 주세요.',
+  invalidTarget: '1~99,999 KB 사이의 정수로 입력해 주세요.',
   alreadySmall: '이미 목표 용량 이하예요. 원본을 그대로 사용해요.',
   cannotReach: '이미지를 극단적으로 줄이지 않고는 목표에 맞출 수 없어요. 가장 작게 만든 결과예요.',
   hit: '목표 달성',
   privacy: '사진은 기기 안에서만 처리되고, 밖으로 나가지 않아요.',
   error: '문제가 생겼어요. 다시 시도해 주세요.',
+  back: '뒤로',
+  retry: '다시 시도',
+  close: '닫기',
+  removeAds: '광고 제거',
+  batchEntry: '일괄 압축 (최대 20장)',
+  premiumTag: '프리미엄',
+
+  premiumTitle: 'KBFit 프리미엄',
+  premiumBenefitAds: '광고 없음',
+  premiumBenefitBatch: '최대 20장 일괄 압축',
+  premiumOneTime: '한 번만 결제해요. 구독이 아니고 자동 갱신되지 않아요.',
+  premiumFreeNote: '사진 한 장 압축, 저장, 공유는 계속 무료예요.',
+  premiumActive: '프리미엄을 사용 중이에요. 감사합니다!',
+  buy: '프리미엄 구매',
+  priceLoading: '가격을 불러오는 중…',
+  priceUnavailable: '지금은 가격을 불러올 수 없어 구매할 수 없어요. 연결을 확인하고 다시 시도해 주세요.',
+  purchasing: 'Google Play 응답을 기다리는 중…',
+  purchaseCancelled: '구매를 취소했어요. 결제되지 않았어요.',
+  purchaseFail: "구매가 완료되지 않았어요. 결제됐다면 '구매 복원'을 눌러 주세요.",
+  purchasePending: '결제가 보류 중이에요. 완료되면 프리미엄이 적용돼요.',
+  billingUnavailable: '이 기기에서는 Google Play 결제를 쓸 수 없어요.',
+  restore: '구매 복원',
+  restoring: '복원하는 중…',
+  restoreDone: '구매를 복원했어요. 프리미엄이 적용됐어요.',
+  restoreNone: '이 Google 계정에서 복원할 구매를 찾지 못했어요.',
+  restoreFail: '복원하지 못했어요. 연결을 확인하고 다시 시도해 주세요.',
+
+  gateTitle: '일괄 압축은 프리미엄 기능이에요',
+  gateBody: '최대 20장을 같은 목표 용량으로 한 번에 압축해요.',
+  gateBuy: '프리미엄 구매',
+  gateTrial: '광고 1편 보고 1회 체험',
+  gateNotNow: '나중에',
+  adLoading: '광고를 불러오는 중…',
+  adUnavailable: '지금은 광고를 불러올 수 없어요. 프리미엄을 구매하거나 나중에 다시 시도해 주세요.',
+  adClosedEarly: '광고가 끝나기 전에 닫혀서 체험이 시작되지 않았어요. 끝까지 보면 체험할 수 있어요.',
+  adConsentNeeded: '개인정보 선택이 끝나야 광고를 볼 수 있어요. 프리미엄을 구매하거나 나중에 다시 시도해 주세요.',
+  trialReady: '무료 일괄 압축 1회가 준비됐어요.',
+  trialUsedHint: '1회 체험을 사용했어요. 프리미엄이면 횟수 제한 없이 쓸 수 있어요.',
+
+  batchTitle: '일괄 압축',
+  batchPick: '사진 선택 (최대 20장)',
+  batchAdd: '사진 더 추가',
+  batchEmptyHint: '모든 사진을 같은 목표 용량으로 줄여요.',
+  batchCount: '{n} / 20장',
+  batchLimit: '한 번에 최대 20장까지 처리해요. 앞의 {n}장만 추가했어요.',
+  batchRemove: '삭제',
+  batchRun: '{n}장 압축하기',
+  batchProgress: '{total}장 중 {done}장 압축 중…',
+  batchWaiting: '대기 중',
+  batchRowSmall: '이미 목표 이하',
+  batchRowMiss: '목표에 못 맞춤',
+  batchRowFail: '실패',
+  batchSummary: '저장할 수 있는 사진 {ok}장. 목표 미달 {miss}장, 이미 작음 {small}장, 실패 {fail}장.',
+  batchSaveAll: '전체 저장 ({n})',
+  batchSaving: '{total}장 중 {done}장 저장 중…',
+  batchSaved: '{n}장을 갤러리에 저장했어요.',
+  batchSavedPartial: '{total}장 중 {ok}장을 저장했어요. {fail}장은 저장하지 못했어요.',
+  batchRetrySave: '저장 못 한 것 다시 저장',
+  batchNothingToSave: '목표에 맞춘 사진이 없어서 저장할 것이 없어요.',
+  batchAgain: '더 압축하기',
+  batchDone: '완료',
+  batchLeaveTitle: '저장하지 않고 나갈까요?',
+  batchLeaveBody: '압축한 사진이 사라져요.',
+  batchLeaveBodyTrial: '압축한 사진이 사라지고, 사용한 1회 체험은 돌려받을 수 없어요.',
+  batchLeaveStay: '계속 있기',
+  batchLeaveConfirm: '나가기',
 };
 
 export type StringKey = keyof typeof en;
 
+export const messages = { en, ko };
+
+export type MessageParams = Record<string, string | number>;
+
+/**
+ * `{name}` 자리표시자를 params 값으로 바꾼다. params 에 없는 이름은 그대로 둔다.
+ * 값은 문자열로만 이어 붙이고(정규식/HTML 해석 없음), 객체의 프로토타입 키(constructor 등)는 조회하지 않는다.
+ */
+export function formatMessage(template: string, params?: MessageParams): string {
+  if (!params) return template;
+  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+    Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match,
+  );
+}
+
 const locale = Intl.DateTimeFormat().resolvedOptions().locale ?? 'en';
 const dict = locale.toLowerCase().startsWith('ko') ? ko : en;
 
-export function t(key: StringKey): string {
-  return dict[key];
+export function t(key: StringKey, params?: MessageParams): string {
+  return formatMessage(dict[key], params);
 }
