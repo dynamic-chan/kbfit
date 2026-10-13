@@ -40,7 +40,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ -d node_modules ] && [ -f tsconfig.json ] && { npx tsc --noEmit 1>&2 || exit 2; } || exit 0"
+            "command": "[ -f node_modules/typescript/bin/tsc ] && [ -f node_modules/.bin/tsc ] && [ -f tsconfig.json ] && { npx --no-install tsc --noEmit 1>&2 || exit 2; } || exit 0"
           }
         ]
       }
