@@ -45,3 +45,5 @@ e2e-results/
 .expo-start.log
 .build-android.log
 .e2e-run.log
+.npm-ci.log
+.build-release.log
