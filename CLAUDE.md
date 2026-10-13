@@ -36,6 +36,11 @@
 - 에뮬레이터 키보드는 플로팅이라 BACK 키가 앱을 종료시킨다. 키보드는 ENTER로 닫는다. 재시작 직후 첫 탭은 무시될 수 있어 재시도한다.
 - 권한: `app.json`의 `blockedPermissions`로 CAMERA/RECORD_AUDIO를 막는다(라이브러리 기본값이 추가함). 새 라이브러리를 추가하면 병합된 매니페스트의 권한을 확인한다.
 
+- **Windows 경로 260자 제한**: 프로젝트 경로가 길면 릴리스 C++ 빌드가 `Filename longer than 260 characters`로 실패한다. 릴리스 APK는 짧은 경로의 `git worktree add --detach D:\k HEAD` 복사본에서 `npm ci` → `expo prebuild --clean` → `gradlew app:assembleRelease`로 빌드한다. 스크립트는 각 단계의 성공(특히 복사본 생성)을 확인하고 실패하면 즉시 중단해야 한다 (확인 없이 진행하면 원본 `node_modules`를 지운다).
+- 빌드 전에 `gradlew :app:tasks`로 Gradle 설정 검사를 먼저 돌려 설정 오류를 몇 분 안에 잡는다. 빌드 중/후 남은 java(Gradle/Kotlin 데몬)는 `node_modules` 파일을 잠가 `npm ci`를 EBUSY로 실패시키므로 빌드가 끝나면 종료한다.
+- `react-native-google-mobile-ads` 17.2.0은 Expo 프로젝트에서 Gradle 설정이 실패하는 버그가 있어(`app-json.gradle`의 `googleAdsJson` 오타) `app.json` 최상위에 라이브러리 키를 둔다. 라이브러리를 올리면 이 우회가 아직 필요한지 확인한다.
+- E2E는 빌드 직후 PC가 바쁠 때 돌리면 에뮬레이터가 ANR(`isn't responding`)에 빠진다. 대화상자가 떠 있을 때 ENTER/BACK을 보내면 "Close app"이 눌려 앱이 종료된다 (스크립트는 "Wait"를 누른다).
+
 ## 역할 분담 (새 기능일 때만 풀 사이클)
 1. `scope-planner` → `docs/scope.md` (핵심 3개 이하, 하지 않을 것, 사용자 확인 가능한 완료 조건, 질문)
 2. `screen-designer` → `docs/screens.md` (화면, 이동, 빈/오류/성공 상태, 코드 없음)

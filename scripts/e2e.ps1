@@ -14,7 +14,24 @@ $results = @()
 function Dump {
   & $Adb shell uiautomator dump /data/local/tmp/ui.xml | Out-Null
   & $Adb pull /data/local/tmp/ui.xml "$Out\ui.xml" 2>&1 | Out-Null
-  [xml](Get-Content "$Out\ui.xml" -Encoding utf8)
+  $x = [xml](Get-Content "$Out\ui.xml" -Encoding utf8)
+  # An overloaded emulator shows "... isn't responding". Never let a later ENTER/tap hit "Close app": press "Wait".
+  $anr = $x.SelectNodes('//node') | Where-Object { $_.text -match "isn't responding" } | Select-Object -First 1
+  if ($anr) {
+    $wait = $x.SelectNodes('//node') | Where-Object { $_.text -eq 'Wait' } | Select-Object -First 1
+    if ($wait) {
+      $m = [regex]::Match($wait.bounds, '\[(\d+),(\d+)\]\[(\d+),(\d+)\]')
+      $cx = [int](([int]$m.Groups[1].Value + [int]$m.Groups[3].Value) / 2)
+      $cy = [int](([int]$m.Groups[2].Value + [int]$m.Groups[4].Value) / 2)
+      Write-Host "[$(Get-Date -Format HH:mm:ss)] ANR dialog ($($anr.text)); pressing Wait"
+      & $Adb shell input tap $cx $cy
+      Start-Sleep 3
+      & $Adb shell uiautomator dump /data/local/tmp/ui.xml | Out-Null
+      & $Adb pull /data/local/tmp/ui.xml "$Out\ui.xml" 2>&1 | Out-Null
+      $x = [xml](Get-Content "$Out\ui.xml" -Encoding utf8)
+    }
+  }
+  $x
 }
 function Find($xml, [scriptblock]$pred) {
   $xml.SelectNodes('//node') | Where-Object $pred | Select-Object -First 1
