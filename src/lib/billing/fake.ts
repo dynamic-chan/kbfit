@@ -75,6 +75,27 @@ export function normalizeFakeState(
   };
 }
 
+/**
+ * 빌드 환경 값(JSON 문자열, 예: `{"scenario":"refunded","owned":true}`)에서 유효한 필드만 골라 초기 설정으로 돌려준다.
+ * 없거나 잘못된 필드는 빠진다(기본값으로 덮어쓰지 않는다). 순수 함수이며 throw 하지 않는다.
+ */
+export function parseFakeInitial(raw: string | undefined): Partial<FakeBillingState> {
+  if (typeof raw !== 'string' || raw === '') return {};
+  try {
+    const r: unknown = JSON.parse(raw);
+    if (typeof r !== 'object' || r === null || Array.isArray(r)) return {};
+    const rec = r as Record<string, unknown>;
+    const out: Partial<FakeBillingState> = {};
+    if (isScenario(rec.scenario)) out.scenario = rec.scenario;
+    if (typeof rec.owned === 'boolean') out.owned = rec.owned;
+    if (isPrice(rec.price)) out.price = rec.price;
+    if (isDelay(rec.queryDelayMs)) out.queryDelayMs = rec.queryDelayMs;
+    return out;
+  } catch {
+    return {};
+  }
+}
+
 /** 저장된 값 중 유효한 필드만 돌려준다(없거나 잘못된 필드는 빠진다). throw 하지 않는다. */
 export async function loadFakeState(store: KeyValueStore): Promise<Partial<FakeBillingState>> {
   try {

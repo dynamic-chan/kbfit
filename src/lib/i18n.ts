@@ -17,7 +17,7 @@ const en = {
   alreadySmall: 'This photo is already under the target size. No changes were made.',
   cannotReach: 'Could not get under the target without making the image extremely small. This is the smallest result.',
   hit: 'Target reached',
-  privacy: 'Everything happens on your device. Photos never leave your phone.',
+  privacy: 'Photos are processed only on your device and never leave your phone.',
   error: 'Something went wrong. Please try again.',
 };
 
@@ -40,7 +40,7 @@ const ko: typeof en = {
   alreadySmall: '이미 목표 용량 이하예요. 원본을 그대로 사용해요.',
   cannotReach: '이미지를 극단적으로 줄이지 않고는 목표에 맞출 수 없어요. 가장 작게 만든 결과예요.',
   hit: '목표 달성',
-  privacy: '모든 처리는 기기 안에서만 이뤄져요. 사진은 밖으로 나가지 않아요.',
+  privacy: '사진은 기기 안에서만 처리되고, 밖으로 나가지 않아요.',
   error: '문제가 생겼어요. 다시 시도해 주세요.',
 };
 

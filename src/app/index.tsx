@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AdBanner } from '../components/AdBanner';
 import { BYTES_PER_KB, compressToTargetKB, type CompressResult } from '../lib/compress/compress';
 import { t } from '../lib/i18n';
 
@@ -162,13 +163,15 @@ export default function Home() {
 
         <Text style={styles.privacy}>{t('privacy')}</Text>
       </ScrollView>
+      <AdBanner />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#fff' },
-  container: { padding: 20, gap: 12 },
+  // 아래 여백 24dp: 본문 마지막(privacy 문구)과 배너 사이를 벌린다(docs/screens.md 3절).
+  container: { padding: 20, paddingBottom: 24, gap: 12 },
   title: { fontSize: 28, fontWeight: '800', color: '#111' },
   subtitle: { fontSize: 15, color: '#555', marginBottom: 8 },
   primary: {

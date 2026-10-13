@@ -9,6 +9,7 @@ import {
   createFakeBilling,
   loadFakeState,
   normalizeFakeState,
+  parseFakeInitial,
   type FakeScenario,
 } from './fake.ts';
 
@@ -184,4 +185,16 @@ test('가짜 저장 실패는 결제 흐름을 막지 않는다', async () => {
   };
   const b = createFakeBilling({ store: failing, now: () => NOW, sleep: async () => {} });
   assert.equal(await b.purchase('x'), 'success');
+});
+
+test('parseFakeInitial: 환경 값(JSON)에서 유효한 필드만 골라 쓰고, 없거나 잘못된 값은 모두 빈 객체', () => {
+  assert.deepEqual(parseFakeInitial(undefined), {});
+  assert.deepEqual(parseFakeInitial(''), {});
+  assert.deepEqual(parseFakeInitial('not json'), {});
+  assert.deepEqual(parseFakeInitial('[]'), {});
+  assert.deepEqual(parseFakeInitial('null'), {});
+  assert.deepEqual(parseFakeInitial('{"scenario":"refunded","owned":true}'), { scenario: 'refunded', owned: true });
+  // 잘못된 필드는 빠지고 기본값으로 덮어쓰지 않는다
+  assert.deepEqual(parseFakeInitial('{"scenario":"nope","owned":"yes","queryDelayMs":99999,"price":""}'), {});
+  assert.deepEqual(parseFakeInitial('{"queryDelayMs":800,"price":"TEST $1.00"}'), { queryDelayMs: 800, price: 'TEST $1.00' });
 });
