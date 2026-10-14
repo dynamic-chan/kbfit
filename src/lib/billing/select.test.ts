@@ -8,7 +8,11 @@ import { createPlayBilling } from './play.ts';
 import { selectBilling } from './select.ts';
 import type { BillingService } from './types.ts';
 
-const play = () => createPlayBilling(() => 1);
+// 포트 로드에 실패하는 Play 어댑터(Expo Go/네이티브 모듈 없음과 같은 상황). 이 파일에서는 source 와 안전 동작만 본다.
+const noPort = () => {
+  throw new Error('no native module');
+};
+const play = () => createPlayBilling({ loadPort: noPort, now: () => 1 });
 const fake = () => createFakeBilling({ store: createMemoryStore() });
 
 function pick(requested: string | undefined, isDev: boolean, withFake = true): BillingService {
@@ -53,15 +57,15 @@ test('릴리스에서는 가짜 팩토리를 호출하지도 않는다', () => {
   assert.equal(called, false);
 });
 
-test('미구현 Play 어댑터는 notOwned/restored/success를 절대 돌려주지 않는다', async () => {
-  const p = createPlayBilling(() => 42);
+test('포트 로드 실패 Play 어댑터는 notOwned/restored/success를 절대 돌려주지 않는다', async () => {
+  const p = createPlayBilling({ loadPort: noPort, now: () => 42 });
   assert.deepEqual(await p.getProduct('x'), { state: 'unavailable', localizedPrice: null });
   assert.equal(await p.purchase('x'), 'unavailable');
   assert.deepEqual(await p.queryOwned('x'), { result: 'error', checkedAt: 42 });
   assert.equal(await p.restore('x'), 'error');
 });
 
-test('미구현 Play 어댑터 + 캐시 premium: 해제되지 않고 캐시를 믿는다', async () => {
+test('포트 로드 실패 Play 어댑터 + 캐시 premium: 해제되지 않고 캐시를 믿는다', async () => {
   const store = createMemoryStore({
     [ENTITLEMENT_KEY]: JSON.stringify({ v: 1, premium: true, lastVerifiedAt: 1_000, source: 'play' }),
   });

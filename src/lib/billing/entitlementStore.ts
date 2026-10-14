@@ -8,7 +8,8 @@ import type { KeyValueStore } from '../storage/keyValueStore.ts';
 import { createEntitlementController, type EntitlementController } from './entitlement.ts';
 import { createPlayBilling } from './play.ts';
 import { selectBilling } from './select.ts';
-import { PREMIUM_PRODUCT_ID, type BillingService } from './types.ts';
+import { resolvePremiumProductId } from './productId.ts';
+import type { BillingService } from './types.ts';
 
 function createBilling(store: KeyValueStore): BillingService {
   return selectBilling({
@@ -32,6 +33,15 @@ function createBilling(store: KeyValueStore): BillingService {
   });
 }
 
+// 상품 ID: 기본 PREMIUM_PRODUCT_ID, EXPO_PUBLIC_PLAY_PREMIUM_PRODUCT_ID 로 덮어쓸 수 있다(형식이 틀리면 기본값).
+// 정적 점 표기여야 Metro가 치환한다.
+const premiumProductId = resolvePremiumProductId(process.env.EXPO_PUBLIC_PLAY_PREMIUM_PRODUCT_ID);
+
+/** 프리미엄 상품 ID. 컨트롤러와 가격 조회(P 화면)가 같은 값을 쓴다. */
+export function getPremiumProductId(): string {
+  return premiumProductId;
+}
+
 let controller: EntitlementController | null = null;
 let billingService: BillingService | null = null;
 
@@ -42,7 +52,7 @@ export function getEntitlementController(): EntitlementController {
     controller = createEntitlementController({
       billing: billingService,
       store,
-      productId: PREMIUM_PRODUCT_ID,
+      productId: premiumProductId,
     });
   }
   return controller;

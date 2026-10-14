@@ -127,9 +127,14 @@ test('캐시 없는 재설치 프리미엄 사용자: free/none 동안은 보류
   assert.equal(calls.init, 0);
 });
 
-test('Play 어댑터 미구현(오류 응답)이면 free/unverified 로 광고를 진행한다(data.md 3-2)', async () => {
+test('Play 포트 로드 실패(오류 응답)이면 free/unverified 로 광고를 진행한다(data.md 3-2)', async () => {
   const controller = createEntitlementController({
-    billing: createPlayBilling(() => 1),
+    billing: createPlayBilling({
+      loadPort: () => {
+        throw new Error('no native module');
+      },
+      now: () => 1,
+    }),
     store: createMemoryStore(),
     productId: 'kbfit_premium',
     now: () => 1_000_000,

@@ -8,8 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useEntitlement } from '../hooks/useEntitlement';
-import { getBillingService, getEntitlementController } from '../lib/billing/entitlementStore';
-import { PREMIUM_PRODUCT_ID } from '../lib/billing/types.ts';
+import { getBillingService, getEntitlementController, getPremiumProductId } from '../lib/billing/entitlementStore';
 import { t, type StringKey } from '../lib/i18n';
 
 type PriceState = { phase: 'loading' } | { phase: 'ok'; price: string } | { phase: 'unavailable' };
@@ -45,7 +44,7 @@ export default function Premium() {
     const id = ++priceRequest.current;
     let next: PriceState = { phase: 'unavailable' };
     try {
-      const p = await getBillingService().getProduct(PREMIUM_PRODUCT_ID);
+      const p = await getBillingService().getProduct(getPremiumProductId());
       // Play 가 준 문자열만 쓴다. 비어 있으면 가격을 지어내지 않는다.
       if (p.state === 'ok' && typeof p.localizedPrice === 'string' && p.localizedPrice.trim() !== '') {
         next = { phase: 'ok', price: p.localizedPrice };
