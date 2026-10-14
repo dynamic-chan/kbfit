@@ -36,7 +36,8 @@ export interface BillingService {
 }
 
 /**
- * 임시 상품 ID. Play Console에 상품을 만들기 전이라 확정값이 아니다(미확인, 계정 필요).
- * 실제 ID가 정해지면 이 상수만 바꾼다.
+ * 기본 상품 ID. Play Console에 상품을 만들기 전이라 확정값이 아니다(미확인, 계정 필요).
+ * 빌드 설정 EXPO_PUBLIC_PLAY_PREMIUM_PRODUCT_ID 로 덮어쓸 수 있다(productId.ts, 형식 검증 후).
+ * 앱 코드는 이 상수를 직접 쓰지 말고 entitlementStore 의 getPremiumProductId() 를 쓴다.
  */
 export const PREMIUM_PRODUCT_ID = 'kbfit_premium';

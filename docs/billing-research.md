@@ -4,7 +4,47 @@
 - 목적: 비소모성(non-consumable) 프리미엄 상품 1개를 `BillingService`(`src/lib/billing/types.ts`)에 연결할 라이브러리 선정.
 - 방법: `npm pack`으로 받은 소스를 직접 읽었다. Maven Central의 `openiap-google:4.0.1` / `openiap-core:4.0.1` 소스 jar와 AAR(매니페스트)도 풀어 읽었다. 공식 문서는 WebFetch로 확인했다.
 - **실행한 것은 없다.** 프로젝트 파일(package.json, node_modules, src, android)은 읽기만 했고 수정하지 않았다. 기기/계정이 필요한 동작은 전부 "미확인"이다.
-- 근거 표기: `E:` = expo-iap 6.0.1 패키지, `G:` = openiap-google 4.0.1 소스 jar(`dev/hyo/openiap/...`), `C:` = openiap-core 4.0.1 소스 jar, `RN:` = react-native-iap 17.0.2 패키지, `P:` = 이 프로젝트. URL은 그대로 적었다.
+- 근거 표기(아래 6.0.2 절 밖의 본문): `E:` = expo-iap 6.0.1 패키지, `G:` = openiap-google 4.0.1 소스 jar(`dev/hyo/openiap/...`), `C:` = openiap-core 4.0.1 소스 jar, `RN:` = react-native-iap 17.0.2 패키지, `P:` = 이 프로젝트. URL은 그대로 적었다.
+
+## 6.0.2 재검증 결과 (2026-10-14, 이 절이 아래 본문의 6.0.1 관련 서술보다 우선한다)
+
+- 방법: `npm view expo-iap`로 레지스트리 확인, `npm pack expo-iap@6.0.2`를 프로젝트 밖 임시 폴더에 풀어 읽음. 네이티브 하부(`openiap-google 4.0.2`, `openiap-core 4.0.2`)는 `openiap-versions.json`(`google: 4.0.2`)이 가리키는 Maven Central 소스 jar와 AAR 매니페스트를 받아 읽음. **빌드/실행은 하지 않았다**(소스 읽기만). 근거 표기: `E:`=expo-iap 6.0.2 패키지, `G:`=openiap-google 4.0.2 소스 jar, `C:`=openiap-core 4.0.2 소스 jar.
+- 레지스트리: `dist-tags.latest = 6.0.2`, 게시 시각 2026-10-14T01:32Z. H1(6.0.2 존재 여부)은 해소됨.
+
+**(a) acknowledge 실패 은폐: 6.0.2에서 고쳐졌다.**
+
+| 확인 | 근거 |
+|---|---|
+| 네이티브 `acknowledgePurchaseAndroid`가 더 이상 결과를 버리지 않는다. `openIap.finishPurchaseToken(token, isConsumable=false)`를 호출하고, 예외가 나면 `rejectWithErrorEnvelope`로 **reject**. (6.0.1은 결과를 버리고 항상 `{responseCode:0}`) | `E: android/src/main/java/expo/modules/iap/ExpoIapModule.kt:529-542` |
+| `finishPurchaseToken`은 스토어가 거부하면 던진다. `OpenIapModule`은 `PurchaseTokenSettler`를 구현하므로(`G: OpenIapModule.kt:161`) `settlePurchaseToken`이 BillingResult가 OK가 아니면 `OpenIapError.fromBillingResponseCode(...)`를 throw | `C: helpers/CommonHelpers.kt:277-296`, `G: OpenIapModule.kt:2093-2098, 2100-2115` |
+| 구현 상 `Boolean`만 돌려주는 경로가 있어도 `false`면 `OpenIapError.BillingError`로 던진다 | `C: helpers/CommonHelpers.kt:287-295` |
+| `finishTransaction`(네이티브 경로)도 같은 `settlePurchaseToken`을 호출하고 reject | `E: ExpoIapModule.kt:517-527`, `G: OpenIapModule.kt:2076-2083` |
+| TS `finishTransaction({purchase, isConsumable})`: 안드로이드 스토어 런타임에서는 `isConsumable`이 `true`일 때만 `consumePurchaseAndroid`, 아니면 `acknowledgePurchaseAndroid`를 `await`한다. 주석 "Native rejects when the store refuses the token, so a failure cannot pass as finished". `isConsumable` 생략은 `false`. 토큰이 없으면 `DeveloperError`로 throw | `E: src/index.ts:1200-1241` |
+| `invokeNativeWithPurchaseError`는 native reject를 `PurchaseError`(정규화된 `code`)로 다시 던진다(삼키지 않음) | `E: src/utils/nativeError.ts:165-186` |
+
+결론: **승인 거부는 JS에서 reject(throw)로 드러난다.** 단 `E: src/modules/android.ts`의 `acknowledgePurchaseAndroid` 래퍼는 응답이 예상 밖 형태면 `true`를 돌려주는 폴백이 남아 있으므로(`:134-154`), 이 래퍼는 쓰지 않고 `finishTransaction`만 쓴다. 보조 확인(어댑터가 쓸 필요는 없음): 승인 뒤 재조회로 `isAcknowledgedAndroid`를 보는 6.0.1 우회책은 더 필요 없다.
+
+**(b) 핵심 사실이 6.0.2에서도 유지되는가: 모두 유지.**
+
+| 사실 | 6.0.2 상태 | 근거 |
+|---|---|---|
+| `getAvailablePurchases`: 연결 안 됨/비정상 응답이면 throw, 정상이면 배열(빈 배열 포함) | 유지. 클라이언트가 없으면 `NotPrepared`, 인앱+구독 두 조회 중 하나라도 OK가 아니면 `operation.fail(...)`. JS 주석 `@throws When the platform query fails` | `G: OpenIapModule.kt:910-930`, `G: helpers/Helpers.kt:20-30 (restorePurchases), 32-69 (queryPurchases)`, `E: src/index.ts:694-751`, `E: ExpoIapModule.kt:306-320` |
+| 보류는 `purchaseState: 'pending'`(오류 아님) | 유지. `PurchaseState = 'pending' \| 'purchased' \| 'unknown'`. 요청 매칭 규칙이 바뀜: `purchaseToken`이 있고 `tokensBeforeLaunch`에 없고 요청한 SKU면 "pending 또는 purchased" 모두 요청 완료로 매칭 | `E: src/types.ts:1405`, `G: utils/BillingConverters.kt:350-354`, `C: helpers/CommonHelpers.kt:185-195` |
+| 취소는 `user-cancelled`로 reject | 유지. 네이티브가 USER_CANCELED에서 오류 이벤트를 발행하고 대기 promise를 reject(`rejectPurchasePromises`). JS는 `ErrorCode.UserCancelled = 'user-cancelled'`, `isUserCancelledError` 존재 | `G: OpenIapModule.kt:2615-2626`, `E: ExpoIapHelper.kt:357-396`, `E: src/types.ts:526`, `E: src/utils/errorMapping.ts:206-208` |
+| 빈 배열 resolve(DEFERRED 등) | 유지: 결과가 비어도 reject 없이 resolve될 수 있다(`purchases == null`이면 `Result.success(emptyList())`). 어댑터는 의미 불명으로 오류 취급 | `G: OpenIapModule.kt:2599-2609` |
+| 미등록 상품 | 유지: 못 찾으면 `displayPrice: ""` 자리표시 객체. `productStatusAndroid`는 `'ok'\|'not-found'\|'no-offers-available'\|'unknown'`. 인앱만 조회하면 상태가 `not-found`가 아니라 **`unknown`**으로 올 수 있다(`statuses.size == 2` 조건) | `G: utils/BillingConverters.kt:34-70`, `G: OpenIapModule.kt:815-835`, `E: src/types.ts:1121` |
+| BILLING 권한 | 유지: `com.android.vending.BILLING` 한 줄(`E: android/src/main/AndroidManifest.xml`). `openiap-google 4.0.2` AAR 매니페스트는 `BILLING`, `INTERNET`, `meta-data dev.hyo.openiap.PROVIDER`. CAMERA/RECORD_AUDIO 없음 | 위 파일, `openiap-google-4.0.2.aar/AndroidManifest.xml` |
+| 플러그인 옵션 `android.store` | 유지(`ExpoConfig` 확장 타입의 `android.store`, `withIAP.ts`가 `openiapStore`를 `gradle.properties`에 고정). `iapkitApiKey`는 쓰지 않는다. `modules.horizon`은 deprecated | `E: plugin/src/expoConfig.augmentation.d.ts`, `E: plugin/src/withIAP.ts:213-272, 350-362, 771` |
+| 하부 버전/의존성 | `openiap-google`/`core` **4.0.2**(4.0.1에서 올라감). Billing Library 9.1.0 그대로. POM 전이 의존성 목록(compose 1.11.4, lifecycle 2.10.0, core 1.18.0, coroutines 1.11.0, kotlin-stdlib 2.2.0, gson 2.14.0 등)은 4.0.1과 같음 | `E: openiap-versions.json`, `openiap-google-4.0.2.pom` |
+
+새로 발견한 점(6.0.1 조사에 없던 것):
+
+- `finishTransaction`이 성공하면 `showFirstPurchaseNotice`가 호출된다. **디버그 빌드에서만** 설치당 한 번 콘솔 로그(별 달기 안내)를 찍는다. 네트워크 호출 없음. 네이티브가 "첫 구매 알림" 플래그를 저장한다(`E: src/utils/firstPurchaseNotice.ts:1-60`, `E: ExpoIapModule.kt:562-565`). 릴리스에서는 동작하지 않는다.
+- 구매 흐름에서 `requestPurchase`의 resolve 값은 "구매 시작 전에 이미 보유하던 토큰은 제외한" 일치 항목이다(`tokensBeforeLaunch`). 이미 보유한 상품을 다시 사면 성공으로 오지 않고 `already-owned`(또는 보유 조회 복구 후 성공)로 온다. 어댑터의 7-5 `already-owned` 규칙(조회로 확인한 뒤 판단)은 그대로 유효하다.
+
+**H1 해소, 7-5절 한 가지를 바꾼다(호출자 지시).** 7-5/data.md 3-3은 "승인 실패해도 `success`(프리미엄 부여)"였다. 6.0.2에서는 승인 실패가 드러나므로, 구현은 **승인에 성공한 뒤에만 `success`**를 돌려준다. 승인이 실패하면 짧은 지연 뒤 1회 재시도하고, 그래도 실패하면 `error`로 돌려준다(이미 결제는 됐으므로 다음 `queryOwned`가 미승인 구매를 찾아 승인을 재시도한다). 같은 토큰의 승인은 하나로 합치고(진행 중이면 그 결과를 기다림) 승인에 성공한 토큰은 다시 승인하지 않는다(이미 승인된 구매의 재승인이 Play 오류를 낼 수 있어서). 보유 조회/복원의 승인은 응답을 기다리지 않고 뒤에서 수행한다. 3일 안에 승인되지 않으면 Play가 자동 환불하므로 승인 성공을 확인하지 않고 프리미엄을 주지 않는 쪽이 안전하다. 단점: 승인 일시 실패 시 사용자는 구매 실패 문구를 보지만 결제는 되어 있다 -> 복원/재시작이 승인과 부여를 복구한다(복원 안내 문구 `purchaseFail`이 이를 다뤄야 함). 이 변경에 맞춰 7-5 표, 규칙 A, data.md 3-3의 쓰기 순서 문장을 고쳤다.
+
+미확인으로 남는 것(변함없음): 오프라인 동작(H2), 보류 구매가 `queryPurchasesAsync`에 포함되는지, 실기기/Play 계정 동작 전부, 의존성 해석·병합 매니페스트·플러그인의 `node_modules` 수정(빌드 후 확인).
 
 ---
 
@@ -233,7 +273,7 @@ expo-iap Android에 열린 이슈는 검색에서 발견하지 못했다(없다�
 | 일치 항목이 있으나 상태가 `unknown`뿐 | `error` | 불명 상태를 미보유로 보지 않는다 |
 | **배열이 정상이고 일치 항목이 없음** | `notOwned` | 유일한 `notOwned` 경로. `[]`이어도 위 모든 검사를 통과해야만 도달 |
 
-규칙 A(승인, `owned`에서만): `finishTransaction({ purchase, isConsumable: false })`. 실패는 삼킨다. 6.0.1은 실패가 드러나지 않으므로 (a) 승인 호출 뒤 한 번 더 `getAvailablePurchases`로 `isAcknowledgedAndroid`를 확인하고, (b) 여전히 `false`이면 다음 `queryOwned`/시작 때 다시 시도한다(매 조회가 재시도 기회이므로 별도 저장 불필요, data.md 3-1과 일치). 6.0.2 이상이면 throw를 잡아 같은 방식으로 다음 조회에 맡긴다. **`isConsumable: true`/`consumePurchaseAndroid`는 코드에 존재하지 않게 한다**(단위 테스트로 보장).
+규칙 A(승인, `owned`에서만): `finishTransaction({ purchase, isConsumable: false })`. 응답(`owned`/`restored`)을 기다리지 않고 뒤에서 수행하며 실패는 삼킨다. 6.0.2는 승인 거부를 reject로 드러내므로(상단 6.0.2 재검증 결과) 승인 뒤 재조회로 확인하는 6.0.1 우회책은 쓰지 않는다. throw/시간 초과는 잡아서 다음 `queryOwned`/시작 때 다시 시도한다(매 조회가 재시도 기회이므로 별도 저장 불필요, data.md 3-1과 일치). 같은 토큰의 승인이 겹치면 하나로 합치고, 승인에 성공한 토큰은 다시 승인하지 않는다. **`isConsumable: true`/`consumePurchaseAndroid`는 코드에 존재하지 않게 한다**(단위 테스트로 보장).
 
 ### 7-3. `restore(productId)` -> `RestoreResult`
 
@@ -260,7 +300,7 @@ expo-iap Android에 열린 이슈는 검색에서 발견하지 못했다(없다�
 
 | 라이브러리 응답 | 결과 | 비고 |
 |---|---|---|
-| resolve, 일치 항목 `purchaseState === 'purchased'` | `success` | 승인은 규칙 A로 시도하되 실패해도 `success`(data.md 3-3). 컨트롤러가 캐시를 쓴다 |
+| resolve, 일치 항목 `purchaseState === 'purchased'` | `success` (승인 성공 후에만) | 미승인이면 `finishTransaction`을 기다린다. 실패/시간 초과면 짧은 지연 뒤 1회 재시도하고, 그래도 실패하면 `error`(구매는 끝난 상태라 토큰이 미승인으로 남고 다음 `queryOwned`가 재시도, data.md 3-3). 같은 토큰의 승인이 이미 진행 중이면 그 결과를 함께 기다린다. 컨트롤러가 `success`에 캐시를 쓴다 |
 | resolve, 일치 항목 `purchaseState === 'pending'` | `pending` | |
 | resolve, 빈 배열 또는 일치 항목 없음/`unknown` | `error` | 의미 불명 -> 부여하지 않는다 |
 | reject, `user-cancelled` (`isUserCancelledError`) | `cancelled` | 결제 안 됨 |
