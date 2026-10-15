@@ -7,6 +7,7 @@ import { createPlayBilling } from '../billing/play.ts';
 import { createMemoryStore } from '../storage/keyValueStore.ts';
 import { createConsentController, type ConsentInfo } from './consent.ts';
 import { createAdsInitializer } from './initializer.ts';
+import { decideBanner } from './policy.ts';
 import { createAdsRuntime } from './runtime.ts';
 
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
@@ -259,4 +260,52 @@ test('start 를 여러 번 불러도 한 번만 구독하고, 해제하면 더 �
   await controller.start();
   await tick(5);
   assert.equal(calls.gather, 0);
+});
+
+test('동의 철회(refresh): 이미 초기화된 SDK 라도 canRequestAds 가 내려가 배너가 내려가고, 새로 초기화/요청하지 않는다', async () => {
+  const { controller } = ent();
+  let info: ConsentInfo = { canRequestAds: true, privacyOptionsRequired: true };
+  const calls = { gather: 0, init: 0 };
+  const consent = createConsentController({
+    async gather() {
+      calls.gather += 1;
+    },
+    async getInfo() {
+      return info;
+    },
+  });
+  const initializer = createAdsInitializer({
+    initialize: async () => {
+      calls.init += 1;
+    },
+  });
+  const runtime = createAdsRuntime({ entitlement: controller, consent, initializer });
+  runtime.start();
+  await controller.start();
+  await tick(5);
+  assert.deepEqual(runtime.getState(), { canRequestAds: true, initialized: true });
+  const free = controller.getState();
+  const bannerOf = () =>
+    decideBanner({
+      entitlement: free,
+      canRequestAds: runtime.getState().canRequestAds,
+      adsInitialized: runtime.getState().initialized,
+      load: 'loaded',
+      keyboardVisible: false,
+    });
+  assert.equal(bannerOf().visible, true);
+
+  info = { canRequestAds: false, privacyOptionsRequired: true }; // 양식에서 철회
+  await consent.refresh();
+  await tick(5);
+  assert.deepEqual(runtime.getState(), { canRequestAds: false, initialized: true });
+  assert.deepEqual(bannerOf(), { eligible: false, mount: false, visible: false });
+  assert.equal(calls.init, 1);
+  assert.equal(calls.gather, 1);
+
+  info = { canRequestAds: true, privacyOptionsRequired: true }; // 다시 허용
+  await consent.refresh();
+  await tick(5);
+  assert.deepEqual(runtime.getState(), { canRequestAds: true, initialized: true });
+  assert.equal(calls.init, 1); // 재초기화 없음
 });

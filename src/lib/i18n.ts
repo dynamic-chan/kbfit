@@ -25,6 +25,12 @@ const en = {
   removeAds: 'Remove ads',
   batchEntry: 'Batch compress (up to 20)',
   premiumTag: 'Premium',
+  emptyHint: 'Pick a photo to see its size, then choose a target.',
+  settings: 'Settings',
+  premiumUnlocked: 'Premium unlocked. Ads are removed.',
+  premiumRevoked:
+    "Premium isn't active on this Google account anymore, so ads and the Batch limit are back. Single-photo compressing is still free.",
+  shareUnavailable: "Sharing isn't available on this device.",
 
   premiumTitle: 'KBFit Premium',
   premiumBenefitAds: 'No ads',
@@ -88,6 +94,18 @@ const en = {
   batchLeaveBodyTrial: "Your compressed photos will be discarded, and your 1-time trial won't be given back.",
   batchLeaveStay: 'Stay',
   batchLeaveConfirm: 'Leave',
+
+  settingsTitle: 'Settings',
+  settingsGetPremium: 'Get Premium',
+  settingsPrivacyChoices: 'Privacy choices (ads)',
+  privacyChoicesFail: "Couldn't open privacy choices. Please try again.",
+  settingsPolicy: 'Privacy policy',
+  settingsVersion: 'Version',
+  settingsSectionPremium: 'Premium',
+  settingsSectionAds: 'Ads and privacy',
+  settingsSectionAbout: 'About',
+  settingsPlanFree: 'Free version',
+  policyOpenFail: "Couldn't open the link. Please try again later.",
 };
 
 const ko: typeof en = {
@@ -117,6 +135,12 @@ const ko: typeof en = {
   removeAds: '광고 제거',
   batchEntry: '일괄 압축 (최대 20장)',
   premiumTag: '프리미엄',
+  emptyHint: '사진을 고르면 용량이 보이고, 목표 용량을 정할 수 있어요.',
+  settings: '설정',
+  premiumUnlocked: '프리미엄이 적용됐어요. 광고가 사라졌어요.',
+  premiumRevoked:
+    '이 Google 계정에서 프리미엄이 확인되지 않아 해제됐어요. 광고와 일괄 압축 제한이 다시 적용돼요. 사진 한 장 압축은 계속 무료예요.',
+  shareUnavailable: '이 기기에서는 공유를 쓸 수 없어요.',
 
   premiumTitle: 'KBFit 프리미엄',
   premiumBenefitAds: '광고 없음',
@@ -177,6 +201,18 @@ const ko: typeof en = {
   batchLeaveBodyTrial: '압축한 사진이 사라지고, 사용한 1회 체험은 돌려받을 수 없어요.',
   batchLeaveStay: '계속 있기',
   batchLeaveConfirm: '나가기',
+
+  settingsTitle: '설정',
+  settingsGetPremium: '프리미엄 받기',
+  settingsPrivacyChoices: '개인정보 선택 (광고)',
+  privacyChoicesFail: '개인정보 선택을 열지 못했어요. 다시 시도해 주세요.',
+  settingsPolicy: '개인정보처리방침',
+  settingsVersion: '버전',
+  settingsSectionPremium: '프리미엄',
+  settingsSectionAds: '광고와 개인정보',
+  settingsSectionAbout: '정보',
+  settingsPlanFree: '무료 버전',
+  policyOpenFail: '링크를 열지 못했어요. 잠시 후 다시 시도해 주세요.',
 };
 
 export type StringKey = keyof typeof en;
