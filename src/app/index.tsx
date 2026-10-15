@@ -14,8 +14,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AdBanner } from '../components/AdBanner';
+import { NoticeCard } from '../components/NoticeCard';
 import { TargetPicker } from '../components/TargetPicker';
 import { useEntitlement } from '../hooks/useEntitlement';
+import { useKeyboardVisible } from '../hooks/useKeyboardVisible';
+import { useNoticeSlot } from '../hooks/useNotice';
 import { useTrialCredits } from '../hooks/useTrialCredits';
 import { getEntitlementController } from '../lib/billing/entitlementStore';
 import { decideBatchEntry } from '../lib/batch/entry.ts';
@@ -40,6 +43,9 @@ export default function Home() {
 
   const entitlement = useEntitlement();
   const trialCredits = useTrialCredits();
+  // 알림 줄(premiumUnlocked/premiumRevoked): 키보드가 열려 있거나 압축 중이면 새로 끼워 넣는 것을 미루고 끝난 뒤 표시한다.
+  const keyboardVisible = useKeyboardVisible();
+  const { notice, dismiss: dismissNotice } = useNoticeSlot(keyboardVisible || busy);
   const openingBatch = useRef(false);
 
   // 광고 제거 버튼과 프리미엄 배지는 무료로 확정된 뒤에만 보인다(판정 전, Play 확인 전, 프리미엄이면 숨김: 배너와 같은 규칙).
@@ -109,7 +115,13 @@ export default function Home() {
   }
 
   async function share() {
-    if (result && (await Sharing.isAvailableAsync())) await Sharing.shareAsync(result.uri);
+    if (!result) return;
+    try {
+      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(result.uri);
+      else setMessage({ text: t('shareUnavailable'), tone: 'info' });
+    } catch {
+      setMessage({ text: t('error'), tone: 'error' });
+    }
   }
 
   return (
@@ -117,20 +129,31 @@ export default function Home() {
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <Text style={styles.title}>{t('title')}</Text>
-          {isFree && (
+          <View style={styles.headerActions}>
+            {isFree && (
+              <Pressable
+                style={styles.headerButton}
+                accessibilityRole="button"
+                onPress={() => router.push('/premium')}>
+                <Text style={styles.headerButtonText}>{t('removeAds')}</Text>
+              </Pressable>
+            )}
             <Pressable
-              style={styles.headerButton}
+              style={styles.settingsButton}
               accessibilityRole="button"
-              onPress={() => router.push('/premium')}>
-              <Text style={styles.headerButtonText}>{t('removeAds')}</Text>
+              accessibilityLabel={t('settings')}
+              onPress={() => router.push('/settings')}>
+              <Text style={styles.settingsIcon}>⚙</Text>
             </Pressable>
-          )}
+          </View>
         </View>
+        {notice && <NoticeCard notice={notice} onDismiss={dismissNotice} />}
         <Text style={styles.subtitle}>{t('subtitle')}</Text>
 
         <Pressable style={styles.primary} onPress={pick}>
           <Text style={styles.primaryText}>{picked ? t('change') : t('pick')}</Text>
         </Pressable>
+        {!picked && <Text style={styles.emptyHint}>{t('emptyHint')}</Text>}
 
         {picked && (
           <>
@@ -150,7 +173,12 @@ export default function Home() {
               onCustom={setCustom}
             />
 
-            <Pressable style={[styles.primary, busy && styles.disabled]} onPress={run} disabled={busy}>
+            <Pressable
+              style={[styles.primary, busy && styles.disabled]}
+              onPress={run}
+              disabled={busy}
+              accessibilityLabel={busy ? t('working') : undefined}
+              accessibilityState={{ busy }}>
               {busy ? (
                 <ActivityIndicator color="#fff" />
               ) : (
@@ -203,8 +231,12 @@ const styles = StyleSheet.create({
   // 아래 여백 24dp: 본문 마지막(privacy 문구)과 배너 사이를 벌린다(docs/screens.md 3절).
   container: { padding: 20, paddingBottom: 24, gap: 12 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 },
-  title: { fontSize: 28, fontWeight: '800', color: '#111' },
+  title: { flexShrink: 1, fontSize: 28, fontWeight: '800', color: '#111' },
+  headerActions: { flexDirection: 'row', alignItems: 'center' },
   headerButton: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 },
+  settingsButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  settingsIcon: { fontSize: 24, color: '#444' },
+  emptyHint: { fontSize: 14, color: '#666' },
   headerButtonText: { color: '#1a73e8', fontSize: 15, fontWeight: '700' },
   batchEntry: {
     borderWidth: 1,

@@ -35,6 +35,12 @@ export interface ConsentController {
   subscribe(listener: ConsentListener): () => void;
   /** 세션 동안 한 번만 실행한다(다시 불러도 같은 결과를 공유). throw 하지 않는다. */
   gather(): Promise<ConsentState>;
+  /**
+   * 개인정보 선택 양식을 닫은 뒤처럼 SDK 판정이 바뀌었을 수 있을 때, 전체 gather 를 다시 돌리지 않고 getInfo 만 다시 읽는다.
+   * gather 가 끝난 뒤(done)에만 반영한다(idle/gathering 이면 건드리지 않는다). 동시에 불러도 한 번만 읽는다. throw 하지 않는다.
+   * 조회 실패는 광고 요청 불가로 본다(동의 확인 없이 요청하지 않음). 개인정보 선택 필요 여부는 마지막 값을 유지한다.
+   */
+  refresh(): Promise<ConsentState>;
 }
 
 export function createConsentController(port: ConsentPort): ConsentController {
@@ -81,6 +87,23 @@ export function createConsentController(port: ConsentPort): ConsentController {
     return state;
   }
 
+  let refreshing: Promise<ConsentState> | null = null;
+
+  async function runRefresh(): Promise<ConsentState> {
+    if (state.phase !== 'done') return state;
+    let canRequestAds = false;
+    let privacyOptionsRequired = state.privacyOptionsRequired;
+    try {
+      const info = await port.getInfo();
+      canRequestAds = info.canRequestAds === true;
+      privacyOptionsRequired = info.privacyOptionsRequired === true;
+    } catch {
+      // 조회 실패 = 광고 요청 불가
+    }
+    setState({ phase: 'done', canRequestAds, privacyOptionsRequired });
+    return state;
+  }
+
   return {
     getState: () => state,
     subscribe(listener) {
@@ -93,6 +116,14 @@ export function createConsentController(port: ConsentPort): ConsentController {
       // run()을 바로 부르면 안의 setState -> 구독자 -> gather() 재진입 때 inFlight 가 아직 비어 중복 실행된다. 한 틱 미룬다.
       if (!inFlight) inFlight = Promise.resolve().then(run);
       return inFlight;
+    },
+    refresh() {
+      if (!refreshing) {
+        refreshing = runRefresh().finally(() => {
+          refreshing = null;
+        });
+      }
+      return refreshing;
     },
   };
 }

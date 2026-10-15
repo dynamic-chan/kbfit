@@ -115,3 +115,66 @@ test('구독자 안에서 gather 를 다시 불러도 중복 실행되지 않는
   await c.gather();
   assert.equal(calls.gather, 1);
 });
+
+// 개인정보 선택 양식을 닫은 뒤: 전체 gather 를 다시 돌리지 않고 SDK 의 현재 판정만 다시 읽는다.
+test('refresh: 양식에서 동의를 철회하면 canRequestAds 가 false 로 내려간다 (gather 는 다시 돌지 않음)', async () => {
+  let info: ConsentInfo = { canRequestAds: true, privacyOptionsRequired: true };
+  const { p, calls } = port({ getInfo: async () => info });
+  const c = createConsentController(p);
+  await c.gather();
+  assert.equal(c.getState().canRequestAds, true);
+  info = { canRequestAds: false, privacyOptionsRequired: true }; // 사용자가 철회
+  const s = await c.refresh();
+  assert.deepEqual(s, { phase: 'done', canRequestAds: false, privacyOptionsRequired: true });
+  assert.deepEqual(c.getState(), s);
+  assert.equal(calls.gather, 1);
+  assert.equal(calls.getInfo, 2);
+});
+
+test('refresh: 값이 바뀔 때만 구독자에게 알린다', async () => {
+  let info: ConsentInfo = { canRequestAds: true, privacyOptionsRequired: true };
+  const { p } = port({ getInfo: async () => info });
+  const c = createConsentController(p);
+  await c.gather();
+  const seen: boolean[] = [];
+  c.subscribe((s) => seen.push(s.canRequestAds));
+  await c.refresh(); // 같은 값
+  info = { canRequestAds: false, privacyOptionsRequired: true };
+  await c.refresh();
+  await c.refresh(); // 같은 값
+  assert.deepEqual(seen, [false]);
+});
+
+test('refresh: 조회가 실패하면 광고 요청 불가로 내리고 개인정보 선택 여부는 유지한다', async () => {
+  let fail = false;
+  const { p } = port({
+    getInfo: async () => {
+      if (fail) throw new Error('sdk');
+      return { canRequestAds: true, privacyOptionsRequired: true };
+    },
+  });
+  const c = createConsentController(p);
+  await c.gather();
+  fail = true;
+  const s = await c.refresh();
+  assert.deepEqual(s, { phase: 'done', canRequestAds: false, privacyOptionsRequired: true });
+});
+
+test('refresh: gather 가 끝나기 전(idle/gathering)에는 상태를 건드리지 않는다', async () => {
+  const { p, calls } = port();
+  const c = createConsentController(p);
+  const s = await c.refresh();
+  assert.deepEqual(s, { phase: 'idle', canRequestAds: false, privacyOptionsRequired: false });
+  assert.equal(calls.getInfo, 0);
+});
+
+test('refresh: 동시에 불러도 한 번만 읽고, 외부 값은 정확히 true 일 때만 true', async () => {
+  let info = { canRequestAds: true, privacyOptionsRequired: true } as ConsentInfo;
+  const { p, calls } = port({ getInfo: async () => info });
+  const c = createConsentController(p);
+  await c.gather();
+  info = { canRequestAds: 'yes', privacyOptionsRequired: 1 } as unknown as ConsentInfo;
+  await Promise.all([c.refresh(), c.refresh()]);
+  assert.equal(calls.getInfo, 2);
+  assert.deepEqual(c.getState(), { phase: 'done', canRequestAds: false, privacyOptionsRequired: false });
+});
