@@ -115,9 +115,10 @@ H 상태:
 S 상태:
 - 빈: 해당 없음(항상 고정 행).
 - 로딩: 구매 복원 중 행 오른쪽 스피너 + `restoring`.
-- 오류: `restoreFail`(연결/서비스 오류), `billingUnavailable`, `privacyChoicesFail`.
+- 오류: `restoreFail`(연결/서비스 오류), `billingUnavailable`, `privacyChoicesFail`, `policyOpenFail`(방침 링크를 열지 못함).
 - 성공: `restoreDone`(복원됨, 프리미엄으로 섹션 즉시 전환), `restoreNone`("복원할 구매 없음"은 오류가 아니라 정보 톤).
-- 개인정보처리방침 링크는 **공개 URL이 정해질 때까지 행을 숨긴다**(scope 출시 차단 항목). URL이 없는 상태로 링크를 두지 않는다.
+- 개인정보처리방침 링크는 **공개 URL이 정해질 때까지 행을 숨긴다**(scope 출시 차단 항목). URL이 없는 상태로 링크를 두지 않는다. 구현: 빌드 환경 값 `EXPO_PUBLIC_PRIVACY_POLICY_URL`이 유효한 https URL일 때만 행이 나온다(`src/lib/settings/config.ts`, `settings.ts`).
+- 구매 상태 표시(구현 기준): 무료는 `settingsPlanFree`, 프리미엄은 `premiumActive`. 캐시 읽기 전이나 `basis=none`(Play 확인 전)에는 무료/프리미엄을 단정하는 문구를 보이지 않는다(`src/lib/settings/settings.ts`의 `planOf`).
 
 ### 2-3. P. 프리미엄 안내/구매 (모달)
 
@@ -282,7 +283,7 @@ B 상태:
 
 `src/lib/i18n.ts`의 기존 키(`title`, `subtitle`, `pick`, `change`, `original`, `target`, `custom`, `compress`, `working`, `result`, `save`, `share`, `saved`, `saveFail`, `alreadySmall`, `cannotReach`, `hit`, `error`)는 그대로 쓴다. `invalidTarget`은 문구를 바꾼다(5-1).
 
-구현 메모: 아래 문구에 `{n}`, `{ok}`, `{done}`, `{total}` 같은 자리표시자가 있다. 현재 `t(key)`는 인자를 받지 않으므로 app-builder가 자리표시자 치환을 지원하도록 `t`를 확장해야 한다(설계상 필요, 코드는 쓰지 않음). 가격은 키가 아니라 Play 응답 문자열을 화면에서 그대로 붙인다.
+구현 메모: 아래 문구에 `{n}`, `{ok}`, `{done}`, `{total}` 같은 자리표시자가 있다. **[코드 기준 정정]** `t(key, params?)`는 이미 자리표시자 치환을 지원한다(`src/lib/i18n.ts`의 `formatMessage`, `t(key: StringKey, params?: MessageParams)`; 테스트 `src/lib/i18n.test.ts`). 가격은 키가 아니라 Play 응답 문자열을 화면에서 그대로 붙인다.
 
 ### 5-1. 기존 키 수정
 
@@ -343,6 +344,14 @@ B 상태:
 | `settingsPolicy` | Privacy policy | 개인정보처리방침 |
 | `settingsVersion` | Version | 버전 |
 | `adConsentNeeded` **(개정 2 문구 수정)** | Ads can't start until the privacy choice is finished. You can buy Premium instead, or try again later. | 개인정보 선택이 끝나야 광고를 볼 수 있어요. 프리미엄을 구매하거나 나중에 다시 시도해 주세요. |
+| `settingsSectionPremium` **(4단계 추가, 구현 기준)** | Premium | 프리미엄 |
+| `settingsSectionAds` **(4단계 추가)** | Ads and privacy | 광고와 개인정보 |
+| `settingsSectionAbout` **(4단계 추가)** | About | 정보 |
+| `settingsPlanFree` **(4단계 추가)** | Free version | 무료 버전 |
+| `policyOpenFail` **(4단계 추가)** | Couldn't open the link. Please try again later. | 링크를 열지 못했어요. 잠시 후 다시 시도해 주세요. |
+| `back` **(코드에 있는 기존 키, 설정 앱바 뒤로가기의 접근성 라벨)** | Back | 뒤로 |
+
+위 "4단계 추가" 5개 키와 `back`은 `src/lib/i18n.ts`(en 104-108행 부근, `back` 22행)에 실제로 있고 `src/app/settings.tsx`가 쓴다(`settingsSectionPremium` 113행, `settingsSectionAds` 142행, `settingsSectionAbout` 154행, `settingsPlanFree` 116행, `policyOpenFail` 95행, `back` 102행). 문구는 i18n.ts의 값을 그대로 옮겼다.
 
 동의 양식 자체의 문구는 Google UMP가 제공하며 앱 i18n 키가 아니다. `adConsentNeeded`는 이전 제안에서 "설정 > 개인정보 선택을 열어 주세요"를 안내했으나, D6 확정(UMP가 필요하다고 할 때만 그 행을 보임)으로 사용자가 갈 곳이 없을 수 있어 뺐다.
 
@@ -427,10 +436,10 @@ B 상태:
 
 ## 7. 이 문서에서 확인하지 못한 것
 
-- 360x640dp에서 각 화면이 설계 수치대로 들어가는지, 키보드 열림 시 `compress`/`batchRun`이 보이는지: 구현 전이라 **미확인**.
+- 360x640dp에서 각 화면이 설계 수치대로 들어가는지, 키보드 열림 시 `compress`/`batchRun`이 보이는지: 화면은 구현되어 있으나 실행해서 확인한 기록이 없어 **미확인**.
 - 알림 줄이 있을 때 `pick`/`compress`가 한 화면 안에 들어오는지: **미확인**.
 - 리워드 보상 확정 시점, UMP 양식 실물, Play 결제 창과 취소/보류/환불 동작: **미확인(계정 필요)**.
 - Play 확인이 "미보유"(성공)와 "오류"를 구분해 돌려주는지(해제 알림이 오탐으로 뜨지 않으려면 필요, data.md 3-3): **미확인**.
-- 개인정보처리방침 URL: 없음(출시 차단). 설정 행은 URL이 생기기 전까지 숨김.
-- 엔타이틀먼트(프리미엄 캐시) 저장 방식은 data.md 3절에서 정해졌다(영속 키 1개). 알림 "한 번만"은 앱 프로세스 안에서만 보장되며 저장하지 않는다.
-- data.md와 아직 어긋나는 곳(이 문서는 수정하지 않음, data-architect 확인 필요): 3-2의 "screens.md에 없는 추가 규칙" 문장은 이제 이 문서에 반영됨(2-3, 2-4). 3-3의 보류 관련 "미정"은 6-2 N2로 정해짐. 11-3의 "동의 재설정 방법(설정 > 개인정보 선택)"은 D6 때문에 UMP가 필요하다고 할 때만 설정 행이 있음을 반영해야 한다.
+- 개인정보처리방침 URL: 없음(출시 차단). 설정 행은 `EXPO_PUBLIC_PRIVACY_POLICY_URL`이 유효한 https URL일 때만 나온다(값이 없으면 숨김).
+- 엔타이틀먼트(프리미엄 캐시) 저장 방식은 data.md 3절에서 정해졌다(영속 키 1개, 구현은 `expo-file-system` 파일 저장소). 알림 "한 번만"은 앱 프로세스 안에서만 보장되며 저장하지 않는다.
+- data.md와의 일치: 3-2의 "screens.md에 없는 추가 규칙" 문장은 이 문서에 반영됨(2-3, 2-4). 3-3의 보류 관련 "미정"은 6-2 N2로 정해짐. 11-3의 동의 재설정 문구는 D6(UMP가 필요하다고 할 때만 설정 행이 있음)에 맞게 data.md에서 고쳤다.
